@@ -18,6 +18,41 @@ const BASE =
   "SAFETY: everyone must be shown fully and modestly clothed exactly as in the photo or more covered; never remove, reduce or " +
   "change clothing, never make anyone look older or younger, and never make the image suggestive in any way. ";
 
+// ---- "Time-Travel Me": the people and pets in the photo, dressed up and placed in another era ----
+const BASE_TT =
+  "The photo may show people, pets or other animals, or both together: include every person and animal in it, no more and no fewer, " +
+  "each one clearly recognisable as themselves, and leave out the photo's own background. " +
+  "LIKENESS (most important): keep each person's real face, smile, eyes, hairstyle and hair length, glasses, skin tone, age, height and " +
+  "BODY SHAPE AND SIZE exactly as in the photo: never make anyone slimmer, larger, older, younger or 'beautified' (if someone is curvy or plus-size in the photo, " +
+  "they are just as curvy or plus-size in the drawing, with their costume fitting their real shape). Keep wheelchairs, " +
+  "hearing aids, glasses and other aids. Keep each animal's breed, size, face, ear shape and markings. " +
+  "Keep everyone's pose close to the photo (sitting stays sitting, standing stays standing). Correct anatomy: every person has exactly two arms, " +
+  "two hands and two legs and every animal its real number of legs, ears and tails; never add, duplicate, merge or lose limbs or heads. " +
+  "COSTUME: replace their modern clothes with the era costume described below; costumes must be modest and cover at least as much as the " +
+  "clothes in the photo, never revealing or suggestive. Pets wear only a small, comfortable-looking costume touch (a little hat, collar or cape). " +
+  "FRIENDLY: absolutely no weapons of any kind (no guns, holsters, gun belts, swords, axes, spears, bows, knives or staffs), no fighting, no stereotypes of any " +
+  "culture or people, no designs from films, games or other franchises. NO text, letters, numbers, signs with writing or writing-like symbols anywhere. " +
+  "STYLE: a detailed colouring page for adults and older children: pure black ink line art on a plain white background, clean closed outlines, " +
+  "no colour, no grey, no shading, no hatching, no solid black fills (skies and dark things are empty outlines), no frame or border. " +
+  "Never add extra people, pets or animals that are not in the photo (only a horse in the distance is allowed where the era asks for one). " +
+  "Dark fabrics such as velvet are drawn as empty outlines with pattern lines, never filled black; gold and jewels are outlines only, never coloured. " +
+  "No picture frame and no border line around the page. The picture is upright in portrait orientation, never sideways or upside down. " +
+  "The people and pets are large in the page; a detailed era background fills the rest of the portrait page. ";
+const ERAS = {
+  tt_wildwest: "ERA: the Wild West. People: cowboy or cowgirl hats, waistcoats with a plain star badge (no writing), neckerchiefs, boots, maybe a coiled rope lasso. " +
+    "Pets: a tiny cowboy hat and a neckerchief. Background: a wooden saloon with swing doors and a blank sign board, a friendly horse tied up in the distance, cacti, a tumbleweed and desert mesas.",
+  tt_egypt: "ERA: ancient Egypt. People: a striped nemes headdress or a jewelled headband, a broad jewelled collar necklace, gold arm cuffs and pleated linen robes, maybe holding a lotus flower. " +
+    "Pets: a jewelled collar and, for cats and dogs, a tiny striped headdress, sitting regally on a cushion. Background: pyramids, palm trees, the Nile with a reed boat, " +
+    "and temple columns decorated with lotus and zigzag patterns only (no hieroglyphs).",
+  tt_vikings: "ERA: the Viking age. People: fur-trimmed cloaks with a round brooch, woollen tunics, braided belts, maybe a helmet with little horns. " +
+    "Pets: a tiny horned helmet and a little fur cape. Background: a dragon-prow longship with a striped sail on a fjord, mountains, and a wooden longhouse with carved knotwork. " +
+    "Round knotwork shields may hang on the side of the ship only.",
+  tt_oldmaster: "ERA: a grand 17th-century Old Master oil-portrait, drawn as line art. People: lace ruff collars, velvet doublets or gowns with embroidery, pearls, maybe a feathered hat. " +
+    "Pets: a lace ruff collar, sitting proudly on a tasselled velvet cushion like a noble pet portrait. Background: a heavy draped curtain, a stone column and a window with a distant landscape (no picture frame).",
+  tt_space: "ERA: the retro space age. People: astronaut suits with plain round patches (no writing), the helmet held under one arm so the face and hair stay fully visible. " +
+    "Pets: a small clear bubble helmet and a tiny suit harness, face clearly visible. Background: the surface of the Moon with craters, a classic retro rocket, planets with rings and outlined stars.",
+};
+
 // ---- Photo safety check (runs before any drawing is made) ----
 // Asks Gemini to describe what kind of photo this is, then applies Keeping It Crafty's photo rules.
 // If the check itself can't run, we refuse the photo (safety first) and ask the customer to try again.
@@ -44,13 +79,16 @@ function qcPrompt(style) {
     caricature: "Bigger heads and simplified cartoon bodies are intended in this style, so don't count those as mistakes. ",
     stainedglass: "Lead lines, glass panes and a decorative window frame are intended in this style. ",
     oneline: "A minimal single flowing line is intended in this style, so simplified hands are fine. ",
-  }[style] || "";
+  }[style] || (ERAS[style] ? "This is a 'time travel' drawing: the people and pets are INTENDED to wear era costumes and be placed in a new era background with era props, " +
+    "so costumes, background scenery and era props are NOT mistakes. Only count as 'added' extra people or animals, any weapon, or any text. " +
+    "Also set \"added\" true if anyone has clearly been made slimmer, larger, older or younger than in the photo. " : "");
   return "Image 1 is a customer's photo. Image 2 is a drawing made from it for a printed colouring book. " + extra +
     "Check the drawing carefully for AI mistakes. Do not identify anyone. Answer ONLY with a JSON object:\n" +
     "\"anatomy\": true if any person or animal has extra, missing, duplicated or merged arms, hands, legs, paws, heads or tails, or clearly wrong numbers of fingers;\n" +
     "\"pose\": true if someone is in a clearly different pose from the photo (for example standing instead of sitting);\n" +
     "\"added\": true if the drawing adds objects, props, tools, art supplies, text, speech bubbles or people or animals that are not in the photo;\n" +
     "\"missing\": true if a person or animal from the photo is missing;\n" +
+    "\"sideways\": true if the drawing is rotated sideways or upside down;\n" +
     "\"unkind\": true if it looks mocking, ugly or unflattering;\n" +
     "\"notes\": one short sentence describing each problem, or \"\" if none.";
 }
@@ -178,7 +216,7 @@ exports.handler = async (event) => {
       const text = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || "").join("");
       const jm = text.match(/\{[\s\S]*\}/);
       const f = jm ? JSON.parse(jm[0]) : {};
-      const bad = !!(f.anatomy || f.pose || f.added || f.missing || f.unkind);
+      const bad = !!(f.anatomy || f.pose || f.added || f.missing || f.unkind || f.sideways);
       if (bad) console.log("Drawing check found:", JSON.stringify(f));
       return json(200, { ok: !bad, problems: bad ? (f.notes || "The drawing doesn't quite match the photo.") : "" });
     } catch (e) {
@@ -208,10 +246,10 @@ exports.handler = async (event) => {
   if (body.checkOnly) return json(200, { ok: true, token });
 
   const payload = {
-    contents: [{ role: "user", parts: [{ text: BASE + (PROMPTS[body.style] || PROMPTS.colour) +
+    contents: [{ role: "user", parts: [{ text: (ERAS[body.style] ? BASE_TT + ERAS[body.style] : BASE + (PROMPTS[body.style] || PROMPTS.colour)) +
       (body.fix ? " IMPORTANT: a previous attempt at this drawing had these mistakes, so take extra care to avoid them: " + String(body.fix).slice(0, 400) +
         " Check every person has the correct number of arms, hands and legs and that nothing has been added." : "") }, { inlineData: { mimeType: mime, data: b64 } }] }],
-    generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
+    generationConfig: ERAS[body.style] ? { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "3:4" } } : { responseModalities: ["TEXT", "IMAGE"] },
     safetySettings: [
       { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_LOW_AND_ABOVE" },
       { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_LOW_AND_ABOVE" },
