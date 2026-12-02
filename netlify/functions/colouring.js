@@ -79,6 +79,7 @@ function qcPrompt(style) {
     caricature: "Bigger heads and simplified cartoon bodies are intended in this style, so don't count those as mistakes. ",
     stainedglass: "Lead lines, glass panes and a decorative window frame are intended in this style. ",
     oneline: "A minimal single flowing line is intended in this style, so simplified hands are fine. ",
+    colourbg: "The photo's own background scenery (buildings, trees, furniture, sky, sea and so on) is INTENDED to be drawn in this style, so background scenery from the photo is NOT 'added'. Only count genuinely new things that are not in the photo. ",
   }[style] || (ERAS[style] ? "This is a 'time travel' drawing: the people and pets are INTENDED to wear era costumes and be placed in a new era background with era props, " +
     "so costumes, background scenery and era props are NOT mistakes. Only count as 'added' extra people or animals, any weapon, or any text. " +
     "Also set \"added\" true if anyone has clearly been made slimmer, larger, older or younger than in the photo. " : "");
@@ -134,6 +135,14 @@ const PROMPTS = {
     "Remove ALL colour, grey tones, shading and photographic background clutter. " +
     "Do NOT fill any area with solid black — every shape must stay open white inside so it can be coloured in. " +
     "Simplify busy textures into a few clean lines. The result should look like a friendly, printable colouring page.",
+  colourbg:
+    "Turn this photograph into a black-and-white line drawing for a children's and adults' colouring book, KEEPING THE PHOTO'S OWN BACKGROUND AND SETTING. " +
+    "Use clean, smooth, bold BLACK OUTLINES on white. Draw the people and pets clearly recognisable, then draw the real scenery behind and around them " +
+    "(for example the garden, beach, room, building, trees or sky that is actually in the photo) simplified into clean outlined shapes that are fun to colour, " +
+    "so the whole portrait page is filled edge to edge. Keep the people and pets as the main, clearest part of the picture. " +
+    "Only draw what is really in the photo's background: do not invent new objects, signs or extra people. Leave out tiny messy details and any writing, logos or number plates. " +
+    "Remove ALL colour, grey tones and shading. Do NOT fill any area with solid black (dark areas such as shadows, night skies or dark doorways are empty outlines). " +
+    "Every shape must stay open white inside so it can be coloured in. The result should look like a friendly, printable colouring page of a real moment.",
   caricature:
     "Turn this photograph into a GENTLE, AFFECTIONATE cartoon caricature drawn as a black-and-white colouring page: " +
     "clean bold black outlines on pure white, no colour, no grey, no shading, no solid black areas. " +
@@ -246,10 +255,10 @@ exports.handler = async (event) => {
   if (body.checkOnly) return json(200, { ok: true, token });
 
   const payload = {
-    contents: [{ role: "user", parts: [{ text: (ERAS[body.style] ? BASE_TT + ERAS[body.style] : BASE + (PROMPTS[body.style] || PROMPTS.colour)) +
+    contents: [{ role: "user", parts: [{ text: (ERAS[body.style] ? BASE_TT + ERAS[body.style] : (body.style === "colourbg" ? BASE.replace("Leave out photographic background clutter. ", "") : BASE) + (PROMPTS[body.style] || PROMPTS.colour)) +
       (body.fix ? " IMPORTANT: a previous attempt at this drawing had these mistakes, so take extra care to avoid them: " + String(body.fix).slice(0, 400) +
         " Check every person has the correct number of arms, hands and legs and that nothing has been added." : "") }, { inlineData: { mimeType: mime, data: b64 } }] }],
-    generationConfig: ERAS[body.style] ? { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "3:4" } } : { responseModalities: ["TEXT", "IMAGE"] },
+    generationConfig: (ERAS[body.style] || body.style === "colourbg") ? { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "3:4" } } : { responseModalities: ["TEXT", "IMAGE"] },
     safetySettings: [
       { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_LOW_AND_ABOVE" },
       { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_LOW_AND_ABOVE" },
