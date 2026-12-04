@@ -42,8 +42,12 @@ const ERAS = {
   tt_stoneage: "ERA: the Stone Age. People: simple fur and hide tunics and wraps, bead and shell necklaces, leather foot wraps. " +
     "Pets: a little fur collar. Background: a cave entrance with simple cave paintings of animals (no symbols), a small campfire with a ring of stones, " +
     "woolly mammoths in the distance, big ferns and a volcano with a wisp of smoke.",
+  tt_greece: "ERA: ancient Greece. People: flowing draped chiton robes with a patterned key border, olive-leaf crowns or hair ribbons, sandals, maybe holding a lyre or a scroll with no writing. " +
+    "Pets: a tiny olive-leaf crown. Background: a white temple with tall columns on a hill, olive trees, a decorated amphora vase with key patterns only, and the sea with a sailing boat.",
   tt_romans: "ERA: ancient Rome. People: draped togas or tunics with a patterned border, laurel wreaths, a draped cloak with a round brooch, sandals. " +
     "Pets: a tiny laurel wreath. Background: temple columns, the Colosseum in the distance, a fountain, cypress trees and a mosaic floor with patterns only (no letters).",
+  tt_regency: "ERA: the Regency era of the early 1800s. People: high-waisted empire-line gowns with puff sleeves, long gloves, ribbons and a bonnet, or tailcoats with a high collar, a waistcoat and a cravat. " +
+    "Pets: a little satin ribbon bow. Background: a grand ballroom with chandeliers and tall windows, or an elegant country house garden with a fountain and a horse-drawn carriage in the distance.",
   tt_wildwest: "ERA: the Wild West. People: cowboy or cowgirl hats, waistcoats with a plain star badge (no writing), neckerchiefs, boots, maybe a coiled rope lasso. " +
     "Pets: a tiny cowboy hat and a neckerchief. Background: a wooden saloon with swing doors and a blank sign board, a friendly horse tied up in the distance, cacti, a tumbleweed and desert mesas.",
   tt_egypt: "ERA: ancient Egypt. People: a striped nemes headdress or a jewelled headband, a broad jewelled collar necklace, gold arm cuffs and pleated linen robes, maybe holding a lotus flower. " +
@@ -65,6 +69,8 @@ const ERAS = {
     "Pets: a little bow tie or bonnet. Background: a cobbled London street with gas lamps, terraced houses with chimney pots, a horse-drawn carriage in the distance and the Big Ben clock tower (clock face with simple marks only, no numbers).",
   tt_1920s: "ERA: the roaring 1920s. People: beaded flapper dresses with a feather headband and long pearls, or pinstripe suits with braces, a bow tie and a fedora or flat cap. " +
     "Pets: a feather headband or a bow tie. Background: an art deco ballroom with geometric patterns, a gramophone, champagne coupes and a vintage car outside the window.",
+  tt_1940s: "ERA: a 1940s swing dance. People: tea dresses with a sweetheart neckline and a flower in the hair, or high-waisted trousers with braces, a shirt and tie and a trilby hat. " +
+    "Pets: a little polka-dot bow. Background: a dance hall with an empty big band stage (instruments resting on stands, no musicians), a vintage microphone, a gramophone, bunting and string lights. Nothing military.",
   tt_1950s: "ERA: the 1950s. People: polka-dot swing dresses with full petticoats and a neck scarf, or rolled-up jeans, a white T-shirt and a leather jacket. " +
     "Pets: a polka-dot neckerchief. Background: a retro diner with a jukebox, milkshakes with straws, a chequerboard floor drawn as outlined squares only (never filled black) and a classic car with tail fins outside.",
   tt_1960s: "ERA: the swinging sixties. People: shift dresses with bold flower-power and geometric patterns, sharp mod suits, round sunglasses, headbands with daisies, knee-length go-go boots. " +
