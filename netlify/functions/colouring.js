@@ -39,6 +39,11 @@ const BASE_TT =
   "No picture frame and no border line around the page. The picture is upright in portrait orientation, never sideways or upside down. " +
   "The people and pets are large in the page; a detailed era background fills the rest of the portrait page. ";
 const ERAS = {
+  tt_stoneage: "ERA: the Stone Age. People: simple fur and hide tunics and wraps, bead and shell necklaces, leather foot wraps. " +
+    "Pets: a little fur collar. Background: a cave entrance with simple cave paintings of animals (no symbols), a small campfire with a ring of stones, " +
+    "woolly mammoths in the distance, big ferns and a volcano with a wisp of smoke.",
+  tt_romans: "ERA: ancient Rome. People: draped togas or tunics with a patterned border, laurel wreaths, a draped cloak with a round brooch, sandals. " +
+    "Pets: a tiny laurel wreath. Background: temple columns, the Colosseum in the distance, a fountain, cypress trees and a mosaic floor with patterns only (no letters).",
   tt_wildwest: "ERA: the Wild West. People: cowboy or cowgirl hats, waistcoats with a plain star badge (no writing), neckerchiefs, boots, maybe a coiled rope lasso. " +
     "Pets: a tiny cowboy hat and a neckerchief. Background: a wooden saloon with swing doors and a blank sign board, a friendly horse tied up in the distance, cacti, a tumbleweed and desert mesas.",
   tt_egypt: "ERA: ancient Egypt. People: a striped nemes headdress or a jewelled headband, a broad jewelled collar necklace, gold arm cuffs and pleated linen robes, maybe holding a lotus flower. " +
@@ -47,8 +52,29 @@ const ERAS = {
   tt_vikings: "ERA: the Viking age. People: fur-trimmed cloaks with a round brooch, woollen tunics, braided belts, maybe a helmet with little horns. " +
     "Pets: a tiny horned helmet and a little fur cape. Background: a dragon-prow longship with a striped sail on a fjord, mountains, and a wooden longhouse with carved knotwork. " +
     "Round knotwork shields may hang on the side of the ship only.",
+  tt_medieval: "ERA: the Middle Ages. People: a knight's tunic with a simple heraldic pattern (shapes only, no lettering) over chain mail, with NO helmet so the face and hair show, " +
+    "or a long flowing medieval gown with a decorated belt and a circlet or a crown of flowers. Absolutely no swords, lances or shields carried. " +
+    "Pets: a tiny tunic with a heraldic pattern. Background: a stone castle with towers, plain pennant flags, a drawbridge over a moat, and a friendly horse with a patterned blanket in the distance.",
+  tt_tudors: "ERA: Tudor England. People: embroidered doublets with puffed sleeves, ruff collars, flat caps with a feather, or rich gowns with a French hood, pearls and jewelled belts. " +
+    "Pets: a small lace ruff. Background: a black-and-white timber-framed Tudor house, a formal knot garden with clipped hedges, and a palace with tall twisted chimneys.",
   tt_oldmaster: "ERA: a grand 17th-century Old Master oil-portrait, drawn as line art. People: lace ruff collars, velvet doublets or gowns with embroidery, pearls, maybe a feathered hat. " +
     "Pets: a lace ruff collar, sitting proudly on a tasselled velvet cushion like a noble pet portrait. Background: a heavy draped curtain, a stone column and a window with a distant landscape (no picture frame).",
+  tt_pirates: "ERA: friendly storybook pirates. People: tricorn hats or bandanas, frilly shirts, waistcoats, a wide sash, boots, maybe a parrot on the shoulder, a telescope or a treasure map with no writing. " +
+    "Absolutely no swords, cutlasses, guns, pistols or knives. Pets: a tiny bandana. Background: a pirate ship with billowing sails, a tropical island with palm trees and an open treasure chest of coins and pearls.",
+  tt_victorian: "ERA: Victorian London. People: top hats, waistcoats and frock coats with a pocket watch chain, or bonnets and long bustled dresses with lace and gloves, maybe a parasol. " +
+    "Pets: a little bow tie or bonnet. Background: a cobbled London street with gas lamps, terraced houses with chimney pots, a horse-drawn carriage in the distance and the Big Ben clock tower (clock face with simple marks only, no numbers).",
+  tt_1920s: "ERA: the roaring 1920s. People: beaded flapper dresses with a feather headband and long pearls, or pinstripe suits with braces, a bow tie and a fedora or flat cap. " +
+    "Pets: a feather headband or a bow tie. Background: an art deco ballroom with geometric patterns, a gramophone, champagne coupes and a vintage car outside the window.",
+  tt_1950s: "ERA: the 1950s. People: polka-dot swing dresses with full petticoats and a neck scarf, or rolled-up jeans, a white T-shirt and a leather jacket. " +
+    "Pets: a polka-dot neckerchief. Background: a retro diner with a jukebox, milkshakes with straws, a chequerboard floor drawn as outlined squares only (never filled black) and a classic car with tail fins outside.",
+  tt_1960s: "ERA: the swinging sixties. People: shift dresses with bold flower-power and geometric patterns, sharp mod suits, round sunglasses, headbands with daisies, knee-length go-go boots. " +
+    "Pets: a daisy-chain collar. Background: a camper van covered in painted flowers, a scooter, a record player with vinyl records, and big daisies.",
+  tt_1970s: "ERA: 1970s disco. People: flared trousers, wide collars, sparkly jumpsuits, platform shoes, big sunglasses. " +
+    "Pets: a sparkly collar. Background: a disco dance floor with light-up squares, a big glitter disco ball, a lava lamp and roller skates.",
+  tt_1980s: "ERA: the 1980s. People: bright tracksuits, leg warmers, sweatbands, denim jackets with plain round badges (no writing), big hoop earrings and chunky trainers. " +
+    "Pets: a sweatband. Background: plain unbranded arcade cabinets with blank screens and no names, pictures or game characters, a boombox, cassette tapes and bold geometric shapes. Everything, including the clothes, is black outline only with no colour at all.",
+  tt_1990s: "ERA: the 1990s. People: double denim, oversized checked shirts tied round the waist, bucket hats, baggy jeans, scrunchies and chunky trainers. " +
+    "Pets: a tiny bucket hat. Only the people and pets from the photo appear, each exactly once. Background: a skate park with a skateboard, inline skates, a portable CD player with headphones, a chunky old mobile phone and an early computer with a blank screen.",
   tt_space: "ERA: the retro space age. People: astronaut suits with plain round patches (no writing), the helmet held under one arm so the face and hair stay fully visible. " +
     "Pets: a small clear bubble helmet and a tiny suit harness, face clearly visible. Background: the surface of the Moon with craters, a classic retro rocket, planets with rings and outlined stars.",
 };
