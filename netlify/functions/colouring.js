@@ -241,6 +241,26 @@ async function checkCap(event, salt) {
   } catch (e) { console.log("Usage check skipped:", e.message); return null; }
 }
 
+// ---- Club passes signed by Shopify ----
+// The Shopify page signs "customerId.expiry" with a secret only the shop and this service know.
+// Until KIC_PASS_SECRET is set in Netlify, passes aren't required (so nothing breaks while setting up).
+const FREE_PREVIEWS = parseInt(process.env.KIC_FREE_PREVIEWS || "2", 10);
+function readPass(pass) {
+  const secret = process.env.KIC_PASS_SECRET;
+  if (!secret) return { off: true };
+  const m = /^(\d{1,20})\.(\d{9,11})\.([a-f0-9]{64})$/.exec(String(pass || ""));
+  if (!m) return { ok: false };
+  const want = require("crypto").createHmac("sha256", secret).update(m[1] + "." + m[2]).digest("hex");
+  const a = Buffer.from(want), b = Buffer.from(m[3]);
+  if (a.length !== b.length || !require("crypto").timingSafeEqual(a, b)) return { ok: false };
+  if (parseInt(m[2], 10) * 1000 < Date.now()) return { ok: false, expired: true };
+  return { ok: true, cid: m[1] };
+}
+async function accountCounts(store, cid) {
+  const [u, f] = await Promise.all([store.get("acct/" + cid + "/used"), store.get("acct/" + cid + "/fixes")]);
+  return { used: parseInt(u || "0", 10), fixes: parseInt(f || "0", 10) };
+}
+
 const json = (statusCode, obj) => ({
   statusCode,
   headers: {
@@ -268,6 +288,17 @@ exports.handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "Bad request." }); }
 
+  // How many free previews this Club member has left.
+  if (body.mode === "status") {
+    const pv = readPass(body.pass);
+    if (pv.off) return json(200, { ok: true, open: true });
+    if (!pv.ok) return json(200, { ok: false, code: pv.expired ? "expired" : "signin" });
+    const store = await usageStore(event);
+    if (!store) return json(200, { ok: true, left: FREE_PREVIEWS });
+    const c = await accountCounts(store, pv.cid);
+    return json(200, { ok: true, left: Math.max(0, FREE_PREVIEWS - c.used) });
+  }
+
   // How many drawings have been made today (for keeping an eye on costs).
   if (body.mode === "usage") {
     const store = await usageStore(event);
@@ -285,6 +316,8 @@ exports.handler = async (event) => {
 
   // Second-look check of a finished drawing (the safety check already happened when it was drawn).
   if (body.mode === "qc") {
+    const pq = readPass(body.pass);
+    if (!pq.off && !pq.ok) return json(200, { ok: true, problems: "", skipped: true });
     const dm = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(body.drawing || "");
     if (!dm) return json(400, { error: "No drawing received." });
     try {
@@ -328,6 +361,24 @@ exports.handler = async (event) => {
   }
   // The builder can ask for just the safety check (used for photos that weren't previewed, and the cover photo).
   if (body.checkOnly) return json(200, { ok: true, token });
+
+  // Previews are for signed-in Club members only, with a set number each.
+  const pv = readPass(body.pass);
+  let acct = null;
+  if (!pv.off) {
+    if (!pv.ok) return json(401, { error: pv.expired ? "Please refresh the page to carry on making previews." : "Please sign in to the Keeping It Crafty Club (it's free) to make previews.", code: pv.expired ? "expired" : "signin" });
+    const store = await usageStore(event);
+    if (store) {
+      const c = await accountCounts(store, pv.cid);
+      if (body.fix) {
+        if (c.fixes >= c.used) return json(402, { error: "That preview has already been redrawn.", code: "nofix" });
+        acct = { key: "acct/" + pv.cid + "/fixes", n: c.fixes + 1, store, left: Math.max(0, FREE_PREVIEWS - c.used) };
+      } else {
+        if (c.used >= FREE_PREVIEWS) return json(402, { error: "You've used your " + FREE_PREVIEWS + " free previews. Don't worry \u2013 we draw your whole book for you when you order.", code: "noprev", left: 0 });
+        acct = { key: "acct/" + pv.cid + "/used", n: c.used + 1, store, left: Math.max(0, FREE_PREVIEWS - c.used - 1) };
+      }
+    }
+  }
 
   const cap = await checkCap(event, KEY.slice(-12));
   if (cap === "visitor") return json(429, { error: "You've made lots of previews today \u2013 thank you! Please come back tomorrow to make more, or email hellokeepingitcrafty@gmail.com and we'll help.", code: "limit" });
@@ -377,5 +428,7 @@ exports.handler = async (event) => {
     return json(502, { error: "The colouring service didn't return a drawing for that photo. Try a clearer photo with the subject filling more of the frame." });
   }
   const outMime = inline.mimeType || inline.mime_type || "image/png";
-  return json(200, { image: `data:${outMime};base64,${inline.data}` });
+  // Only count the preview once a drawing has actually been made.
+  if (acct) { try { await acct.store.set(acct.key, String(acct.n)); } catch (e) { console.log("Couldn't record preview:", e.message); } }
+  return json(200, acct ? { image: `data:${outMime};base64,${inline.data}`, left: acct.left } : { image: `data:${outMime};base64,${inline.data}` });
 };
