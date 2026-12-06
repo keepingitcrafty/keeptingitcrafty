@@ -218,7 +218,7 @@ const PROMPTS = {
 let blobs = null;
 try { blobs = require("@netlify/blobs"); } catch (e) { blobs = null; }
 const PER_VISITOR = parseInt(process.env.KIC_DAILY_PER_VISITOR || "3", 10);
-const PER_DAY = parseInt(process.env.KIC_DAILY_TOTAL || "150", 10);
+const PER_DAY = parseInt(process.env.KIC_DAILY_TOTAL || "50", 10);
 async function usageStore(event) {
   if (!blobs) return null;
   try { blobs.connectLambda(event); return blobs.getStore("kic-usage"); } catch (e) { console.log("Usage store unavailable:", e.message); return null; }
