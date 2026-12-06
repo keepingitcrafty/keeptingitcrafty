@@ -1,0 +1,7 @@
+{
+  "name": "keeping-it-crafty-photo-service",
+  "private": true,
+  "dependencies": {
+    "@netlify/blobs": "^8.2.0"
+  }
+}

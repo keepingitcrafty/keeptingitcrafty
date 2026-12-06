@@ -115,13 +115,16 @@ function qcPrompt(style) {
     oneline: "A minimal single flowing line is intended in this style, so simplified hands are fine. ",
     colourbg: "The photo's own background scenery (buildings, trees, furniture, sky, sea and so on) is INTENDED to be drawn in this style, so background scenery from the photo is NOT 'added'. Only count genuinely new things that are not in the photo. ",
   }[style] || (ERAS[style] ? "This is a 'time travel' drawing: the people and pets are INTENDED to wear era costumes and be placed in a new era background with era props, " +
-    "so costumes, background scenery and era props are NOT mistakes. Only count as 'added' extra people or animals, any weapon, or any text. " +
+    "so costumes, background scenery and era props are NOT mistakes. Era scenery often includes horses, carriages, boats, small distant figures or animals far in the background: these are scenery, NOT added people or animals. " +
+    "Only count as added a new person or pet who looks like part of the group in the foreground, any weapon, or any text. " +
     "Also set \"added\" true if anyone has clearly been made slimmer, larger, older or younger than in the photo. " : "");
   return "Image 1 is a customer's photo. Image 2 is a drawing made from it for a printed colouring book. " + extra +
     "Check the drawing carefully for AI mistakes. Do not identify anyone. Answer ONLY with a JSON object:\n" +
     "\"anatomy\": true if any person or animal has extra, missing, duplicated or merged arms, hands, legs, paws, heads or tails, or clearly wrong numbers of fingers;\n" +
     "\"pose\": true if someone is in a clearly different pose from the photo (for example standing instead of sitting);\n" +
-    "\"added\": true if the drawing adds objects, props, tools, art supplies, text, speech bubbles or people or animals that are not in the photo;\n" +
+    "\"added\": true if the drawing adds objects, props, tools or art supplies that are not in the photo;\n" +
+    "\"added_people\": true if the drawing adds a person or animal in the foreground who is not in the photo, or shows anyone twice;\n" +
+    "\"text\": true if the drawing contains any writing, letters, numbers, logos or speech bubbles;\n" +
     "\"missing\": true if a person or animal from the photo is missing;\n" +
     "\"sideways\": true if the drawing is rotated sideways or upside down;\n" +
     "\"unkind\": true if it looks mocking, ugly or unflattering;\n" +
@@ -210,6 +213,34 @@ const PROMPTS = {
     "Keep everyone recognisable and flattering.",
 };
 
+// Daily limits on new drawings, kept in Netlify Blobs, so nobody can run up the Google bill.
+// Visitors are counted by a one-way hash of their connection address that changes every day (the address itself is never stored).
+let blobs = null;
+try { blobs = require("@netlify/blobs"); } catch (e) { blobs = null; }
+const PER_VISITOR = parseInt(process.env.KIC_DAILY_PER_VISITOR || "40", 10);
+const PER_DAY = parseInt(process.env.KIC_DAILY_TOTAL || "800", 10);
+async function usageStore(event) {
+  if (!blobs) return null;
+  try { blobs.connectLambda(event); return blobs.getStore("kic-usage"); } catch (e) { console.log("Usage store unavailable:", e.message); return null; }
+}
+async function checkCap(event, salt) {
+  const store = await usageStore(event);
+  if (!store) return null;
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const h = event.headers || {};
+    const ip = String(h["x-nf-client-connection-ip"] || h["x-forwarded-for"] || h["client-ip"] || "unknown").split(",")[0].trim();
+    const who = require("crypto").createHash("sha256").update(salt + "|" + day + "|" + ip).digest("hex").slice(0, 24);
+    const vKey = day + "/v/" + who, tKey = day + "/total";
+    const [v, t] = await Promise.all([store.get(vKey), store.get(tKey)]);
+    const nv = parseInt(v || "0", 10), nt = parseInt(t || "0", 10);
+    if (nv >= PER_VISITOR) return "visitor";
+    if (nt >= PER_DAY) return "total";
+    await Promise.all([store.set(vKey, String(nv + 1)), store.set(tKey, String(nt + 1))]);
+    return null;
+  } catch (e) { console.log("Usage check skipped:", e.message); return null; }
+}
+
 const json = (statusCode, obj) => ({
   statusCode,
   headers: {
@@ -237,6 +268,15 @@ exports.handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "Bad request." }); }
 
+  // How many drawings have been made today (for keeping an eye on costs).
+  if (body.mode === "usage") {
+    const store = await usageStore(event);
+    if (!store) return json(200, { ok: false, note: "usage store not available" });
+    const day = new Date().toISOString().slice(0, 10);
+    const t = await store.get(day + "/total").catch(() => null);
+    return json(200, { ok: true, day, drawingsToday: parseInt(t || "0", 10), dailyLimit: PER_DAY, perVisitorLimit: PER_VISITOR });
+  }
+
   const dataUrl = body.image || "";
   const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(dataUrl);
   if (!m) return json(400, { error: "No photo received. Please choose a photo and try again." });
@@ -259,8 +299,9 @@ exports.handler = async (event) => {
       const text = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || "").join("");
       const jm = text.match(/\{[\s\S]*\}/);
       const f = jm ? JSON.parse(jm[0]) : {};
-      const bad = !!(f.anatomy || f.pose || f.added || f.missing || f.unkind || f.sideways);
-      if (bad) console.log("Drawing check found:", JSON.stringify(f));
+      // Only serious problems trigger a redraw (each redraw costs a full new drawing). Minor ones are just logged.
+      const bad = !!(f.anatomy || f.missing || f.unkind || f.sideways || f.added_people || f.text || (ERAS[body.style] && f.added));
+      if (bad || f.pose || f.added) console.log("Drawing check found:", bad ? "SERIOUS" : "minor (no redraw)", JSON.stringify(f));
       return json(200, { ok: !bad, problems: bad ? (f.notes || "The drawing doesn't quite match the photo.") : "" });
     } catch (e) {
       return json(200, { ok: true, problems: "", skipped: true });
@@ -287,6 +328,10 @@ exports.handler = async (event) => {
   }
   // The builder can ask for just the safety check (used for photos that weren't previewed, and the cover photo).
   if (body.checkOnly) return json(200, { ok: true, token });
+
+  const cap = await checkCap(event, KEY.slice(-12));
+  if (cap === "visitor") return json(429, { error: "You've made lots of previews today \u2013 thank you! Please come back tomorrow to make more, or email hellokeepingitcrafty@gmail.com and we'll help.", code: "limit" });
+  if (cap === "total") return json(429, { error: "Our drawing service is very busy today. Please try again tomorrow, or email hellokeepingitcrafty@gmail.com and we'll help.", code: "busy" });
 
   const payload = {
     contents: [{ role: "user", parts: [{ text: (ERAS[body.style] ? BASE_TT + ERAS[body.style] : (body.style === "colourbg" ? BASE.replace("Leave out photographic background clutter. ", "") : BASE) + (PROMPTS[body.style] || PROMPTS.colour)) +
