@@ -217,7 +217,7 @@ const PROMPTS = {
 // Visitors are counted by a one-way hash of their connection address that changes every day (the address itself is never stored).
 let blobs = null;
 try { blobs = require("@netlify/blobs"); } catch (e) { blobs = null; }
-const PER_VISITOR = parseInt(process.env.KIC_DAILY_PER_VISITOR || "8", 10);
+const PER_VISITOR = parseInt(process.env.KIC_DAILY_PER_VISITOR || "3", 10);
 const PER_DAY = parseInt(process.env.KIC_DAILY_TOTAL || "150", 10);
 async function usageStore(event) {
   if (!blobs) return null;
