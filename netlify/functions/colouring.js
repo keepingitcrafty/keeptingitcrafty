@@ -15,6 +15,7 @@ const BASE =
   "(if someone is sitting, they stay sitting). Correct anatomy: every person has exactly two arms, two hands and two legs and every animal its " +
   "real number of legs, ears and tails; never add, duplicate, merge or lose limbs, hands, fingers or heads. Do NOT add any objects, props, tools, " +
   "art supplies (no palettes, paintbrushes, pencils or crayons), toys, text, captions or speech bubbles that are not in the photo. " +
+  "FRAMING: keep the same framing as the photo. A close-up or head-and-shoulders photo stays a head-and-shoulders picture, a half-length photo stays half-length and a full-length photo stays full-length: never invent arms, bodies, legs or feet that are not in the photo. Always show the whole of every head and its hair with a little white space above it, and never cut off the top of anyone's head; if the photo cuts off the top of someone's hair, finish it naturally. " +
   "SAFETY: everyone must be shown fully and modestly clothed exactly as in the photo or more covered; never remove, reduce or " +
   "change clothing, never make anyone look older or younger, and never make the image suggestive in any way. ";
 
@@ -26,6 +27,7 @@ const BASE_TT =
   "BODY SHAPE AND SIZE exactly as in the photo: never make anyone slimmer, larger, older, younger or 'beautified' (if someone is curvy or plus-size in the photo, " +
   "they are just as curvy or plus-size in the drawing, with their costume fitting their real shape). Keep wheelchairs, " +
   "hearing aids, glasses and other aids. Keep each animal's breed, size, face, ear shape and markings. " +
+  "FRAMING: keep the same framing as the photo. From a close-up or head-and-shoulders photo, draw a head-and-shoulders portrait (the costume shows at the neck and shoulders, with the era scene behind); from a half-length photo, draw them half-length; only draw full-length bodies if the photo shows people from head to toe. Never invent bodies, arms, legs or feet that are not in the photo. Always show the whole of every head and its hair with a little space above it; if the photo cuts off the top of someone's hair, finish it naturally. " +
   "Keep everyone's pose close to the photo (sitting stays sitting, standing stays standing). Correct anatomy: every person has exactly two arms, " +
   "two hands and two legs and every animal its real number of legs, ears and tails; never add, duplicate, merge or lose limbs or heads. " +
   "COSTUME: replace their modern clothes with the era costume described below; costumes must be modest and cover at least as much as the " +
