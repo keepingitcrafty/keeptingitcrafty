@@ -221,7 +221,7 @@ const PER_VISITOR = parseInt(process.env.KIC_DAILY_PER_VISITOR || "40", 10);
 const PER_DAY = parseInt(process.env.KIC_DAILY_TOTAL || "800", 10);
 async function usageStore(event) {
   if (!blobs) return null;
-  try { blobs.connectLambda(event); return blobs.getStore("kic-usage"); } catch (e) { console.log("Usage store unavailable:", e.message); return null; }
+  try { blobs.connectLambda(event); return blobs.getStore({ name: "kic-usage", consistency: "strong" }); } catch (e) { console.log("Usage store unavailable:", e.message); return null; }
 }
 async function checkCap(event, salt) {
   const store = await usageStore(event);
