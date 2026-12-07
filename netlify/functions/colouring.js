@@ -223,7 +223,7 @@ async function usageStore(event) {
   if (!blobs) return null;
   try { blobs.connectLambda(event); return blobs.getStore("kic-usage"); } catch (e) { console.log("Usage store unavailable:", e.message); return null; }
 }
-async function checkCap(event, salt) {
+async function checkCap(event, salt, paid) {
   const store = await usageStore(event);
   if (!store) return null;
   try {
@@ -234,7 +234,7 @@ async function checkCap(event, salt) {
     const vKey = day + "/v/" + who, tKey = day + "/total";
     const [v, t] = await Promise.all([store.get(vKey), store.get(tKey)]);
     const nv = parseInt(v || "0", 10), nt = parseInt(t || "0", 10);
-    if (nv >= PER_VISITOR) return "visitor";
+    if (!paid && nv >= PER_VISITOR) return "visitor";
     if (nt >= PER_DAY) return "total";
     await Promise.all([store.set(vKey, String(nv + 1)), store.set(tKey, String(nt + 1))]);
     return null;
@@ -289,6 +289,75 @@ async function shopGraphQL(query, variables) {
   return j.data;
 }
 
+// ---- £2 Preview Passes (Stage 2) ----
+// A pass is one line of a paid order for the "colouring-book-preview-pass" product, bought by a signed-in Club member.
+// Each pass is for ONE named book: up to PASS_PREVIEWS previews for that book, plus a one-use £2-off code
+// that only works for that customer on the Personalised Colouring Book.
+const PASS_HANDLE = process.env.KIC_PASS_HANDLE || "colouring-book-preview-pass";
+const PASS_PREVIEWS = parseInt(process.env.KIC_PASS_PREVIEWS || "10", 10);
+const BOOK_PRODUCT = process.env.KIC_BOOK_PRODUCT || "gid://shopify/Product/16042745069942";
+const PASS_DAYS = 60;
+function passCode(lineId) {
+  const h = require("crypto").createHmac("sha256", process.env.KIC_PASS_SECRET || process.env.SHOPIFY_CLIENT_SECRET || "kic").update("code|" + lineId).digest("hex");
+  return "BOOK-" + h.slice(0, 8).toUpperCase();
+}
+async function findPasses(cid) {
+  const d = await shopGraphQL(`query($id: ID!) { customer(id: $id) { orders(first: 50, sortKey: CREATED_AT, reverse: true) { nodes {
+    id name createdAt displayFinancialStatus cancelledAt
+    lineItems(first: 50) { nodes { id currentQuantity product { handle } customAttributes { key value } } } } } } }`,
+    { id: "gid://shopify/Customer/" + cid });
+  const out = [];
+  const orders = (d.customer && d.customer.orders && d.customer.orders.nodes) || [];
+  for (const o of orders) {
+    if (o.cancelledAt || !/^(PAID|PARTIALLY_REFUNDED)$/.test(o.displayFinancialStatus || "")) continue;
+    for (const li of (o.lineItems.nodes || [])) {
+      if (!li.product || li.product.handle !== PASS_HANDLE || !(li.currentQuantity > 0)) continue;
+      const attr = (k) => ((li.customAttributes || []).find((a) => a.key.toLowerCase() === k) || {}).value || "";
+      const id = String(li.id).split("/").pop();
+      out.push({ id, title: (attr("book title") || "My colouring book").slice(0, 80), order: o.name, at: o.createdAt, allowance: PASS_PREVIEWS * li.currentQuantity });
+    }
+  }
+  return out;
+}
+async function passCounts(store, id) {
+  const [u, f] = await Promise.all([store.get("pass/" + id + "/used"), store.get("pass/" + id + "/fixes")]);
+  return { used: parseInt(u || "0", 10), fixes: parseInt(f || "0", 10) };
+}
+// Makes (once) the one-use £2-off code for a pass, for this customer only, on the personalised colouring book.
+async function ensurePassCode(store, cid, p) {
+  const code = passCode(p.id);
+  if (store && await store.get("pass/" + p.id + "/code").catch(() => null)) return code;
+  const found = await shopGraphQL(`query($c: String!) { codeDiscountNodeByCode(code: $c) { id } }`, { c: code });
+  if (!found.codeDiscountNodeByCode) {
+    const start = new Date(p.at || Date.now());
+    const ends = new Date(start.getTime() + PASS_DAYS * 864e5);
+    const r = await shopGraphQL(`mutation($d: DiscountCodeBasicInput!) { discountCodeBasicCreate(basicCodeDiscount: $d) { codeDiscountNode { id } userErrors { field message } } }`, { d: {
+      title: "Preview Pass \u00a32 off \u2013 " + p.title + " (" + p.order + ")",
+      code, startsAt: start.toISOString(), endsAt: ends.toISOString(),
+      usageLimit: 1, appliesOncePerCustomer: true,
+      context: { customers: { add: ["gid://shopify/Customer/" + cid] } },
+      customerGets: { value: { discountAmount: { amount: "2.00", appliesOnEachItem: false } }, items: { products: { productsToAdd: [BOOK_PRODUCT] } } },
+      combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: true },
+      tags: ["preview-pass"]
+    } });
+    const errs = r.discountCodeBasicCreate.userErrors || [];
+    if (errs.length && !errs.some((e) => /taken|unique|already/i.test(e.message))) throw new Error("Couldn't make the \u00a32 code: " + errs.map((e) => e.message).join("; "));
+  }
+  if (store) await store.set("pass/" + p.id + "/code", code).catch(() => {});
+  return code;
+}
+async function passSummary(store, cid) {
+  const list = await findPasses(cid);
+  const out = [];
+  for (const p of list) {
+    const c = store ? await passCounts(store, p.id) : { used: 0, fixes: 0 };
+    let code = "";
+    try { code = await ensurePassCode(store, cid, p); } catch (e) { console.log(e.message); }
+    out.push({ id: p.id, title: p.title, order: p.order, left: Math.max(0, p.allowance - c.used), code });
+  }
+  return out;
+}
+
 const json = (statusCode, obj) => ({
   statusCode,
   headers: {
@@ -333,7 +402,9 @@ exports.handler = async (event) => {
     const store = await usageStore(event);
     if (!store) return json(200, { ok: true, left: FREE_PREVIEWS });
     const c = await accountCounts(store, pv.cid);
-    return json(200, { ok: true, left: Math.max(0, FREE_PREVIEWS - c.used) });
+    let passes = [];
+    try { passes = await passSummary(store, pv.cid); } catch (e) { console.log("Pass lookup failed:", e.message); }
+    return json(200, { ok: true, left: Math.max(0, FREE_PREVIEWS - c.used), passes, passPrice: "2.00", passPreviews: PASS_PREVIEWS });
   }
 
   // How many drawings have been made today (for keeping an eye on costs).
@@ -405,7 +476,20 @@ exports.handler = async (event) => {
   if (!pv.off) {
     if (!pv.ok) return json(401, { error: pv.expired ? "Please refresh the page to carry on making previews." : "Please sign in to the Keeping It Crafty Club (it's free) to make previews.", code: pv.expired ? "expired" : "signin" });
     const store = await usageStore(event);
-    if (store) {
+    if (store && body.book) {
+      let passes = [];
+      try { passes = await findPasses(pv.cid); } catch (e) { return json(503, { error: "We couldn't check your Preview Pass just now. Please try again in a moment." }); }
+      const p = passes.find((x) => x.id === String(body.book));
+      if (!p) return json(402, { error: "We couldn't find that Preview Pass on your account. If you've just paid, please wait a minute and refresh the page.", code: "nopass" });
+      const c = await passCounts(store, p.id);
+      if (body.fix) {
+        if (c.fixes >= c.used) return json(402, { error: "That preview has already been redrawn.", code: "nofix" });
+        acct = { key: "pass/" + p.id + "/fixes", n: c.fixes + 1, store, left: Math.max(0, p.allowance - c.used), book: p.id, paid: true };
+      } else {
+        if (c.used >= p.allowance) return json(402, { error: "You've used all the previews on your Preview Pass for \u201c" + p.title + "\u201d. We draw your whole book for you when you order.", code: "noprev", left: 0, book: p.id });
+        acct = { key: "pass/" + p.id + "/used", n: c.used + 1, store, left: Math.max(0, p.allowance - c.used - 1), book: p.id, paid: true };
+      }
+    } else if (store) {
       const c = await accountCounts(store, pv.cid);
       if (body.fix) {
         if (c.fixes >= c.used) return json(402, { error: "That preview has already been redrawn.", code: "nofix" });
@@ -417,7 +501,7 @@ exports.handler = async (event) => {
     }
   }
 
-  const cap = await checkCap(event, KEY.slice(-12));
+  const cap = await checkCap(event, KEY.slice(-12), !!(acct && acct.paid));
   if (cap === "visitor") return json(429, { error: "You've made lots of previews today \u2013 thank you! Please come back tomorrow to make more, or email hellokeepingitcrafty@gmail.com and we'll help.", code: "limit" });
   if (cap === "total") return json(429, { error: "Our drawing service is very busy today. Please try again tomorrow, or email hellokeepingitcrafty@gmail.com and we'll help.", code: "busy" });
 
@@ -467,5 +551,5 @@ exports.handler = async (event) => {
   const outMime = inline.mimeType || inline.mime_type || "image/png";
   // Only count the preview once a drawing has actually been made.
   if (acct) { try { await acct.store.set(acct.key, String(acct.n)); } catch (e) { console.log("Couldn't record preview:", e.message); } }
-  return json(200, acct ? { image: `data:${outMime};base64,${inline.data}`, left: acct.left } : { image: `data:${outMime};base64,${inline.data}` });
+  return json(200, acct ? { image: `data:${outMime};base64,${inline.data}`, left: acct.left, book: acct.book || null } : { image: `data:${outMime};base64,${inline.data}` });
 };
