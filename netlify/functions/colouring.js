@@ -318,6 +318,7 @@ exports.handler = async (event) => {
 
   // Check the connection to the shop (says only whether it works and what scopes it has).
   if (body.mode === "shopcheck") {
+    if (body.fresh) shopTok = { value: "", until: 0 };
     try {
       const d = await shopGraphQL("{ shop { name } currentAppInstallation { accessScopes { handle } } }");
       return json(200, { ok: true, shop: d.shop.name, scopes: (d.currentAppInstallation.accessScopes || []).map((x) => x.handle) });
