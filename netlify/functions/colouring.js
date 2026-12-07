@@ -261,6 +261,34 @@ async function accountCounts(store, cid) {
   return { used: parseInt(u || "0", 10), fixes: parseInt(f || "0", 10) };
 }
 
+// ---- Talking to Hayley's Shopify shop (Dev Dashboard app, client credentials grant) ----
+// Needs SHOPIFY_SHOP, SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET in Netlify. Tokens last 24 hours, so we reuse them.
+let shopTok = { value: "", until: 0 };
+async function shopToken() {
+  const shop = process.env.SHOPIFY_SHOP, id = process.env.SHOPIFY_CLIENT_ID, secret = process.env.SHOPIFY_CLIENT_SECRET;
+  if (!shop || !id || !secret) return null;
+  if (shopTok.value && Date.now() < shopTok.until) return shopTok.value;
+  const r = await fetch("https://" + shop + "/admin/oauth/access_token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: secret }).toString()
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error("Shop sign-in failed (" + r.status + "): " + JSON.stringify(j).slice(0, 200));
+  shopTok = { value: j.access_token, until: Date.now() + Math.max(60, (j.expires_in || 86399) - 300) * 1000 };
+  return shopTok.value;
+}
+async function shopGraphQL(query, variables) {
+  const tok = await shopToken();
+  if (!tok) throw new Error("Shop connection isn't set up yet.");
+  const r = await fetch("https://" + process.env.SHOPIFY_SHOP + "/admin/api/2026-10/graphql.json", {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": tok },
+    body: JSON.stringify({ query, variables: variables || {} })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.errors) throw new Error("Shop request failed (" + r.status + "): " + JSON.stringify(j.errors || j).slice(0, 300));
+  return j.data;
+}
+
 const json = (statusCode, obj) => ({
   statusCode,
   headers: {
@@ -287,6 +315,14 @@ exports.handler = async (event) => {
 
   let body;
   try { body = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "Bad request." }); }
+
+  // Check the connection to the shop (says only whether it works and what scopes it has).
+  if (body.mode === "shopcheck") {
+    try {
+      const d = await shopGraphQL("{ shop { name } currentAppInstallation { accessScopes { handle } } }");
+      return json(200, { ok: true, shop: d.shop.name, scopes: (d.currentAppInstallation.accessScopes || []).map((x) => x.handle) });
+    } catch (e) { return json(200, { ok: false, error: e.message }); }
+  }
 
   // How many free previews this Club member has left.
   if (body.mode === "status") {
